@@ -1,0 +1,90 @@
+@Backend_HostAddress = http://localhost:5221
+
+GET {{Backend_HostAddress}}/test/
+Accept: application/json
+
+###
+GET {{Backend_HostAddress}}/brand/
+###
+
+
+
+POST {{Backend_HostAddress}}/brand
+Content-Type: application/json
+
+{
+  "name":"Una marca de brand"
+}
+
+###
+
+PUT {{Backend_HostAddress}}/brand/3
+Content-Type: application/json
+
+{
+  "name": "marca editada"
+}
+
+###
+DELETE {{Backend_HostAddress}}/brand/4
+
+###
+GET {{Backend_HostAddress}}/product/
+
+###
+GET {{Backend_HostAddress}}/product/333
+
+###
+POST {{Backend_HostAddress}}/product/
+Content-Type: application/json
+
+{
+  "name": "Producto desde backend",
+  "cost": 10,
+  "price": 12,
+  "active": true,
+  "brandId": 2
+}
+
+###
+PUT {{Backend_HostAddress}}/product/5
+Content-Type: application/json
+
+{
+  "id": 5,
+  "name": "Producto editado",
+  "cost": 15,
+  "price": 12,
+  "active": true,
+  "brandId": 2
+}
+
+###
+DELETE {{Backend_HostAddress}}/product/7
+
+
+###
+POST {{Backend_HostAddress}}/sales
+Content-Type: application/json
+
+{
+   "date": "2026-11-27T08:19:27",
+   "details":[
+     {
+      "productId": 2,
+      "unitPrice": 2900,
+      "quantity": 4
+     },
+     {
+       "productId": 3,
+       "unitPrice": 1500,
+       "quantity": 10
+     }
+   ]
+}
+
+###
+GET {{Backend_HostAddress}}/sales
+
+###
+GET {{Backend_HostAddress}}/sales/1

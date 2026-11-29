@@ -1,0 +1,239 @@
+using Application.Abstractions;
+using Application.Brand.UseCases;
+using Application.Product.DTOs;
+using Application.Product.Mappers;
+using Application.Product.UseCases;
+using Application.Sale.DTOs;
+using Application.Sale.Mappers;
+using Application.Sale.UseCases;
+using Backend;
+using Data;
+using Domain;
+using Microsoft.EntityFrameworkCore;
+using Repository;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Add services to the container.
+// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Services.AddOpenApi();
+
+var connection = builder.Configuration.GetConnectionString("DefaultConnection");
+builder.Services.AddDbContext<StoreContext>(options =>
+{
+    options.UseSqlServer(connection);
+});
+
+builder.Services.AddTransient<IRepository<BrandEntity>, BrandRepository>();
+builder.Services.AddTransient<IReadRepository<ProductEntity>, ProductRepository>();
+builder.Services.AddTransient<ICreateRepository<ProductEntity>, ProductRepository>();
+builder.Services.AddTransient<IUpdateRepository<ProductEntity>, ProductRepository>();
+builder.Services.AddTransient<IDeleteRepository, ProductRepository>();
+builder.Services.AddTransient<ICreateRepository<SaleEntity>, CreateSaleRepository>();
+builder.Services.AddTransient<IReadRepository<SaleEntity>, ReadSaleRepository>();
+
+builder.Services.AddTransient<IUseCase<BrandEntity>, BrandUseCase>();
+builder.Services.AddTransient<IReadUseCase<ProductDto, ProductEntity>, ProductUseCase>();
+builder.Services.AddTransient<ICreateUseCase<ProductDto, ProductEntity>, CreateProductUseCase>();
+builder.Services.AddTransient<IUpdateUseCase<ProductDto, ProductEntity>, UpdateProductUseCase>();
+builder.Services.AddTransient<IDeleteUseCase, DeleteProductUseCase>();
+builder.Services.AddTransient<IReadUseCase<SaleDto, SaleEntity>, ReadSaleUseCase>();
+builder.Services.AddTransient<ICreateUseCase<SaleDto, SaleEntity>, CreateSaleUseCase>();
+
+builder.Services.AddTransient<IMapper<ProductEntity, ProductDto>, ProductEntityToDtoMapper>();
+builder.Services.AddTransient<IMapper<ProductDto, ProductEntity>, ProductDtoToEntityMapper>();
+builder.Services.AddTransient<IMapper<SaleEntity, SaleDto>, SaleEntityToDtoMapper>();
+builder.Services.AddTransient<IMapper<SaleDto, SaleEntity>, SaleDtoToEntityMapper>();
+
+// swagger
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+const string FrontendPolicy = "FrontendPolicy";
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(name: FrontendPolicy, policy =>
+    {
+        policy.AllowAnyOrigin()
+        .AllowAnyMethod()
+        .AllowAnyHeader();
+    });
+});
+
+var app = builder.Build();
+
+// Configure the HTTP request pipeline.
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+
+app.UseCors(FrontendPolicy);
+
+// endpoints de sale
+app.MapSaleEndpoints();
+
+//app.MapGet("/test", () =>
+//{
+//    return "OnLine Test";
+//})
+//.WithName("GetWeatherForecast");
+
+app.MapGet("brands", async (IUseCase<BrandEntity> useCase) =>
+{
+    var brands = await useCase.GetAllAsync();
+    return brands;
+}).WithName("getbrand");
+
+app.MapPost("brand", async (IUseCase<BrandEntity> useCase, BrandEntity brand) =>
+{
+    try
+    {
+        await useCase.AddAsync(brand);
+        return Results.Created();
+    }
+    catch (Exception ex)
+    {
+        return Results.BadRequest(ex.Message);
+    }
+})
+    .Produces(StatusCodes.Status201Created)
+    .WithName("addbrand");
+
+app.MapPut("brand/{id}", async (int id, BrandEntity brand, IUseCase<BrandEntity> useCase) =>
+{
+    try
+    {
+        //   var name = body.RootElement.GetProperty("name").GetString();
+        var brandEntity = new BrandEntity(id, brand.Name);
+
+        await useCase.UpdateAsync(brandEntity);
+
+    }
+    catch (Exception ex)
+    {
+        return Results.BadRequest(ex.Message);
+    }
+
+    return Results.NoContent();
+
+})
+    .Produces(StatusCodes.Status204NoContent)
+    .WithName("updatebrand");
+
+app.MapDelete("brand/{id}", async (int id, IUseCase<BrandEntity> useCase) =>
+{
+    try
+    {
+        await useCase.DeleteAsync(id);
+    }
+    catch (Exception ex)
+    {
+        return Results.BadRequest(ex.Message);
+    }
+
+    return Results.NoContent();
+})
+    .Produces(StatusCodes.Status204NoContent)
+    .WithName("deletebrand");
+
+
+// producto
+app.MapGet("/product", async (IReadUseCase<ProductDto, ProductEntity> useCase) =>
+{
+    return await useCase.GetAllAsync();
+});
+
+app.MapGet("/product/{id}", async (int id, IReadUseCase<ProductDto, ProductEntity> useCase) =>
+{
+    try
+    {
+        var product = await useCase.GetByIdAsync(id);
+        Console.WriteLine(product.Id);
+        if (product == null)
+            return Results.NotFound();
+
+        return Results.Ok(product);
+    }
+    catch (Exception ex)
+    {
+        return Results.NotFound(ex.Message);
+    }
+}).Produces<ProductDto>(StatusCodes.Status200OK)
+  .Produces(StatusCodes.Status404NotFound)
+  .WithName("getproductbyid");
+
+app.MapPost("/product",
+    async (ProductDto productDto, ICreateUseCase<ProductDto, ProductEntity> useCase) => {
+        try
+        {
+            await useCase.AddAsync(productDto);
+            return Results.Created();
+        }
+        catch (ArgumentException argEx)
+        {
+            return Results.BadRequest(argEx.Message);
+        }
+        catch (Exception ex)
+        {
+            return Results.InternalServerError(ex.Message);
+        }
+    }).Produces(StatusCodes.Status201Created)
+.Produces(StatusCodes.Status400BadRequest)
+.Produces(StatusCodes.Status500InternalServerError)
+.WithName("addproduct");
+
+app.MapPut("/product/{id}", async (int id, ProductDto productDto,
+    IUpdateUseCase<ProductDto, ProductEntity> useCase) =>
+{
+    try
+    {
+        await useCase.UpdateAsync(productDto, id);
+        return Results.NoContent();
+    }
+    catch (ArgumentException argEx)
+    {
+        return Results.BadRequest(argEx.Message);
+    }
+    catch (KeyNotFoundException notFoundEx)
+    {
+        return Results.NotFound(notFoundEx.Message);
+    }
+    catch (Exception ex)
+    {
+        return Results.InternalServerError(ex.Message);
+    }
+}).Produces(StatusCodes.Status204NoContent)
+.Produces(StatusCodes.Status400BadRequest)
+.Produces(StatusCodes.Status404NotFound)
+.Produces(StatusCodes.Status500InternalServerError)
+.WithName("updateproduct");
+
+app.MapDelete("/product/{id}", async (int id, IDeleteUseCase useCase) =>
+{
+    try
+    {
+        await useCase.DeleteAsync(id);
+        return Results.NoContent();
+    }
+    catch (KeyNotFoundException notFoundEx)
+    {
+        return Results.NotFound(notFoundEx.Message);
+    }
+    catch (Exception ex)
+    {
+        return Results.InternalServerError(ex.Message);
+    }
+}).Produces(StatusCodes.Status204NoContent)
+.Produces(StatusCodes.Status404NotFound)
+.Produces(StatusCodes.Status500InternalServerError)
+.WithName("deleteproduct");
+
+
+app.Run();
+
+

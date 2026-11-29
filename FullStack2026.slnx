@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="Application/Application.csproj" />
+  <Project Path="Backend/Backend.csproj" Id="aab3636a-48d4-42e4-b056-db3ea11d7e9b" />
+  <Project Path="Data/Data.csproj" />
+  <Project Path="Domain/Domain.csproj" />
+  <Project Path="Frontend/Frontend.csproj" Id="4efa1776-aea0-435e-97a5-4c20b6262e75" />
+  <Project Path="Repository/Repository.csproj" Id="61975c9d-8adc-4c64-aab0-9997ab219c3b" />
+</Solution>

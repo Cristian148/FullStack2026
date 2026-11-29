@@ -1,0 +1,142 @@
+﻿@page "/brands"
+@using Frontend.Client
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<h3>Brands</h3>
+@if (isloading == true)
+{
+    <p>Cargando................</p>
+}
+else
+{
+    if (error is not null)
+    {
+    <div class="alert alert-danger">@error</div>
+    }
+
+    <EditForm Model="newBrand" OnValidSubmit="CreateAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="row g-2 align-items-end">
+            <div class="col-auto">
+                <label class="form-label">Nombre</label>
+                <InputText class="form-control" @bind-Value="newBrand.Name"></InputText>
+            </div>
+            <div class="col-auto">
+                <button class="btn btn-primary" disabled="@isBusy">Crear</button>
+            </div>
+        </div>
+    </EditForm>
+
+    <hr />
+       <table class="table">
+           <thead>
+               <tr>
+                   <th>Id</th>
+                   <th>Name</th>
+               </tr>
+           </thead>
+           <tbody>
+            @foreach (var b in @brands)
+            {
+                <tr>
+                    <td>@b.Id</td>
+                    <td>@b.Name</td>
+                    <td>
+                        <button class="btn btn-sm btn-secondary me-2" 
+                                @onclick='() => Nav.NavigateTo($"/brands/edit/{b.Id}/{b.Name}")' >
+                            Editar
+                        </button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => DeleteAsync((int)b.Id)">
+                            Eliminar
+                        </button>
+                    </td>
+                </tr>
+            }
+           </tbody>
+       </table>
+}
+
+@code {
+    private bool isloading;
+    private bool isBusy;
+    private string? error;
+    private BrandEntity newBrand = new BrandEntity();
+    private IEnumerable<BrandEntity> brands = null;
+
+    private async Task<bool> ConfirmAsync(string message)
+        => await JS.InvokeAsync<bool>("confirm", message);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            isloading = true;
+            error = null;
+            brands = await Api.GetbrandAsync();
+            Nav.NavigateTo("/brands");
+        }
+        catch (Exception ex)
+        {
+
+            error = ex.Message;
+        }
+        finally
+        {
+            isloading = false;
+        }
+    }
+
+    //private void Back() => Nav.NavigateTo("/brands");
+
+    private async Task CreateAsync()
+    {
+        try
+        {
+            isBusy = true;
+            error = null;
+            await Api.AddbrandAsync(newBrand);
+            newBrand = new();
+            await LoadAsync();
+            //Nav.NavigateTo("/brands/create");
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        if (!await ConfirmAsync($"¿Eliminar marca {id}?")) return;
+
+        try
+        {
+            isBusy = true;
+            error = null;
+            await Api.DeletebrandAsync(id);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+}
+

@@ -1,0 +1,190 @@
+﻿@page "/sales/frmsale"
+@* @page "/sales/frmsale/{Id:int}"
+ *@@using Frontend.Client
+@using Blazored.FluentValidation
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<h3>FrmSale</h3>
+
+@if(error is not null){
+    <div class="alert alert-danger">@error</div>
+}
+
+<EditForm Model="saleDto" OnValidSubmit="SaveAsync">
+    <FluentValidationValidator />
+    <ValidationSummary />
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label">Fecha</label>
+            <input type="datetime-local" 
+            class="form-control" 
+                   @bind="saleDto.Date" />
+         @*    @bind:format="yyyy-MM-ddTHH:mm" /> *@
+            <ValidationMessage For="@(()=>saleDto.Date)" />
+        </div>
+    </div>
+    <div class="row g-3" align-item-end">
+        <div class= "col-md-6">
+            <label class="form-label" >Productos</label>
+            <InputSelect class="form-select" 
+            @bind-Value="saleDetailDto.ProductId"
+            @bind-Value:after="OnProductsChanged">
+                <option value="">..Selecciona.. </option>
+                @foreach(var p in products){
+                    <option value="@p.Id"> @p.Name (@p.Price.ToString("C")) </option>
+                }
+            </InputSelect>
+            <ValidationMessage For="@(() => saleDetailDto.ProductId)" />
+        </div>
+   
+        <div class="col-md-2 ">
+            <label class="form-label">Cantidad</label>
+            <InputNumber class="form-control" @bind-Value="saleDetailDto.Quantity"></InputNumber>
+            <ValidationMessage For="@(() => saleDetailDto.Quantity)" />
+        </div>
+        <div class="col-md-2">
+            <button type="button" class="btn btn-primary" @onclick="AddSaleDetail">Agregar </button>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Producto</th>
+                    <th>Cantidad</th>
+                    <th>Precio Unitario</th>
+                    <th>Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if(saleDto.Details is null || saleDto.Details.Count==0)
+                {
+                <tr>
+                    <td colspan="5" class="text-muted">No hay detalles</td>
+                </tr>
+                }
+                else
+                {
+                    @foreach (var detail in saleDto.Details)
+                    {
+                        <tr>
+                        <td>@products.FirstOrDefault(p => p.Id == detail.ProductId)?.Name</td>
+                            <td>@detail.Quantity</td>
+                            <td>@detail.UnitPrice.ToString("C")</td>
+                            <td>@((detail.Quantity * detail.UnitPrice).ToString("C"))</td> 
+                            <td>
+                                <button type="button" class="btn btn-outline-danger btn-sm" 
+                                        title="Eliminar" @onclick=@(()=>DeleteItem(detail))> 
+                                        &times;
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div > 
+        <button type="submit" class="btn btn-primary" disabled="@isBusy">Guardar</button>
+        <button type="button" class="btn btn-secondary" @onclick="Back">Cancelar</button>
+    </div>
+</EditForm>
+
+@code {
+    // private IEnumerable<SaleDto> sales = null;
+    // private bool isLoading;
+    private string? error = null;
+    private bool isBusy;
+    private SaleDto saleDto = new SaleDto();
+    private IEnumerable<ProductDto> products = new List<ProductDto>();
+    private SaleDetailDto saleDetailDto = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        saleDto.Date = DateTime.Now;
+        await GetProducts();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (saleDto is null)
+            return;
+        try
+        {
+            isBusy = true;
+            error = null;
+            await Api.AddsaleAsync(saleDto);
+            Nav.NavigateTo("/sales");
+        }
+        catch (Exception ex)
+        {
+
+            error = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+
+    }
+    private void AddSaleDetail()
+    {
+        error = null;
+        if (saleDetailDto.ProductId == 0 || saleDetailDto.Quantity <= 0)
+        {
+            error = "Debe seleccionar un producto y la cantidad debe ser mayor a cero";
+            return;
+        }
+
+        if (saleDto.Details == null)
+        {
+            saleDto.Details = new List<SaleDetailDto>();
+        }
+
+        saleDto.Details.Add(new SaleDetailDto
+        {
+            ProductId = saleDetailDto.ProductId,    
+            Quantity = saleDetailDto.Quantity,
+            UnitPrice = saleDetailDto.UnitPrice
+        });
+
+        saleDetailDto = new SaleDetailDto();
+    }
+
+    private void OnProductsChanged()
+    {
+        // var id = saleDetailDto.Id;
+        // if (id != null)
+        // {
+        if(saleDetailDto.ProductId is int id)
+        {
+
+
+            var p = products.FirstOrDefault(p => p.Id == id);
+            if (p is not null)
+            {
+                saleDetailDto.UnitPrice = p.Price;
+            }
+        }
+        // }
+        // else
+        // {
+        //     saleDetailDto.UnitPrice = 0;
+        // }
+
+
+    }
+
+    private async Task GetProducts()=> products=  await Api.ProductAsync();
+
+    private void DeleteItem(SaleDetailDto sd)
+    {
+        saleDto.Details.Remove(sd);
+    }
+
+    private void Back() => Nav.NavigateTo("/sales");
+}
